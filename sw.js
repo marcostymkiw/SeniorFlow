@@ -1,27 +1,31 @@
-const CACHE_NAME = 'seniorflow-react-20260630-stock-app-04';
+const CACHE_NAME = 'seniorflow-flyer-gestion-20261209-162';
 const ASSETS = [
   './',
   './index.html',
   './stock-app.html',
-  './stock-app.js?v=seniorflow-react-20260630-stock-app-04',
-  './app.js?v=seniorflow-react-20260630-stock-app-04',
-  './firebase-config.js?v=seniorflow-react-20260630-stock-app-04',
+  './stock-app.js?v=seniorflow-stock-mobile-20260807-08',
+  './app.js?v=seniorflow-flyer-gestion-20261209-162',
+  './firebase-config.js?v=seniorflow-online-firestore-20260825-36',
   './manifest.json',
-  './manifest-stock-app.json',
-  './sw-stock-app.js?v=seniorflow-react-20260630-stock-app-04',
-  './ofertas.html?v=seniorflow-react-20260630-stock-app-04',
-  './oferta-template-base.jpg',
-  './logo-empresa-mundoled.png',
-  './logo-ofertas-mundoled-white.png',
+  './manifest-stock-app.json?v=seniorflow-stock-mobile-20260807-08',
+  './sw-stock-app.js?v=seniorflow-stock-mobile-20260807-08',
+  './ofertas.html?v=seniorflow-flyer-gestion-20260903-51',
   './icons/stock-app.svg',
   './icons/stock-app-192.png',
   './icons/stock-app-512.png',
   './icons/icon-192.png',
-  './icons/icon-512.png'
+  './icons/icon-512.png',
+  './assets/sf-mark.png',
+  './assets/seniorflow-white.png',
+  './sf-fluent.css?v=sf-fluent-20261207-158'
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    await Promise.allSettled(ASSETS.map((asset) => cache.add(asset)));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', (event) => {
@@ -29,7 +33,13 @@ self.addEventListener('activate', (event) => {
     const keys = await caches.keys();
     await Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)));
     await self.clients.claim();
+    const clientes = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    clientes.forEach((cliente) => cliente.postMessage({ type: 'SENIORFLOW_UPDATE_READY', version: CACHE_NAME }));
   })());
+});
+
+self.addEventListener('message', (event) => {
+  if (event?.data?.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('fetch', (event) => {
@@ -42,6 +52,7 @@ self.addEventListener('fetch', (event) => {
     || url.pathname.endsWith('/firebase-config.js')
     || url.pathname.endsWith('/index.html')
     || url.pathname.endsWith('/stock-app.html')
+    || url.pathname.endsWith('/manifest-stock-app.json')
     || url.pathname.endsWith('/ofertas.html')
     || url.pathname === '/'
   );
@@ -55,7 +66,7 @@ self.addEventListener('fetch', (event) => {
           url.pathname.endsWith('/stock-app.html')
             ? './stock-app.html'
             : url.pathname.endsWith('/ofertas.html')
-              ? './ofertas.html?v=seniorflow-react-20260630-stock-app-04'
+              ? './ofertas.html?v=seniorflow-flyer-gestion-20260903-51'
               : './index.html',
           fresh.clone()
         );
@@ -65,7 +76,7 @@ self.addEventListener('fetch', (event) => {
           || (await caches.match(url.pathname.endsWith('/stock-app.html')
             ? './stock-app.html'
             : url.pathname.endsWith('/ofertas.html')
-              ? './ofertas.html?v=seniorflow-react-20260630-stock-app-04'
+              ? './ofertas.html?v=seniorflow-flyer-gestion-20260903-51'
               : './index.html'));
       }
     })());
@@ -82,12 +93,12 @@ self.addEventListener('fetch', (event) => {
       } catch {
       return (await caches.match(event.request))
         || (await caches.match(url.pathname.endsWith('/firebase-config.js')
-          ? './firebase-config.js?v=seniorflow-react-20260630-stock-app-04'
+          ? './firebase-config.js?v=seniorflow-online-firestore-20260825-36'
           : url.pathname.endsWith('/stock-app.js')
-            ? './stock-app.js?v=seniorflow-react-20260630-stock-app-04'
+            ? './stock-app.js?v=seniorflow-stock-mobile-20260807-08'
             : url.pathname.endsWith('/ofertas.html')
-              ? './ofertas.html?v=seniorflow-react-20260630-stock-app-04'
-              : './app.js?v=seniorflow-react-20260630-stock-app-04'));
+            ? './ofertas.html?v=seniorflow-flyer-gestion-20260903-51'
+            : './app.js?v=seniorflow-flyer-gestion-20261209-162'));
       }
     })());
     return;
