@@ -1,9 +1,8 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js";
-import { getAuth } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js";
-import { getFirestore } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js";
-import { getStorage } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-storage.js";
+import { initializeApp } from 'firebase/app';
+import { getAuth } from 'firebase/auth';
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
+import { getStorage } from 'firebase/storage';
 
-// Reemplazar estos datos por la configuracion web del proyecto Firebase nuevo.
 const firebaseConfig = {
   apiKey: "AIzaSyBnfLiV6_Fd_70DeXdK-WKaH2VRGjIJMNM",
   authDomain: "tymmarcoempresa.firebaseapp.com",
@@ -16,7 +15,15 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-const db = getFirestore(app);
+// Caché local (IndexedDB): los datos aparecen al instante y Firebase solo
+// actualiza lo que cambió. La caja igual se toma siempre del servidor.
+let db;
+try {
+  db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+} catch (error) {
+  console.warn('Sin caché local de Firestore; se usa la conexión normal.', error);
+  db = getFirestore(app);
+}
 const storage = getStorage(app);
 
 export { auth, db, storage, firebaseConfig };
