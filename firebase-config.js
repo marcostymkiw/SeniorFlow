@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
-import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
+import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 
 const firebaseConfig = {
@@ -15,15 +15,7 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-// Caché local (IndexedDB): los datos aparecen al instante y Firebase solo
-// actualiza lo que cambió. La caja igual se toma siempre del servidor.
-let db;
-try {
-  db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
-} catch (error) {
-  console.warn('Sin caché local de Firestore; se usa la conexión normal.', error);
-  db = getFirestore(app);
-}
+const db = getFirestore(app);
 const storage = getStorage(app);
 
 export { auth, db, storage, firebaseConfig };

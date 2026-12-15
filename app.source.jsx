@@ -237,13 +237,37 @@ const BNA_COTIZACION_JINA_URLS = [
 ];
 const DOLAR_BLUE_COTIZACION_URL = 'https://dolarhoy.com/';
 const DOLAR_HOY_BLUE_WIDGET_URL = 'https://dolarhoy.com/i/cotizaciones/dolar-blue';
+// DolarApi (JSON, permite consultas desde el navegador): primera fuente.
+const DOLARAPI_OFICIAL_URL = 'https://dolarapi.com/v1/dolares/oficial';
+const DOLARAPI_BLUE_URL = 'https://dolarapi.com/v1/dolares/blue';
+const cotizacionDesdeDolarApi = (texto = '', fuente = '') => {
+  try {
+    const datos = JSON.parse(String(texto || ''));
+    const venta = Number(datos?.venta);
+    if (!(venta > 0)) return null;
+    const fechaIso = datos?.fechaActualizacion ? new Date(datos.fechaActualizacion) : null;
+    const valida = fechaIso && !Number.isNaN(fechaIso.getTime());
+    const p2 = (n) => String(n).padStart(2, '0');
+    return {
+      venta,
+      compra: Number(datos?.compra) || 0,
+      fecha: valida ? `${p2(fechaIso.getDate())}/${p2(fechaIso.getMonth() + 1)}/${fechaIso.getFullYear()}` : '',
+      hora: valida ? `${p2(fechaIso.getHours())}:${p2(fechaIso.getMinutes())}` : '',
+      fuente
+    };
+  } catch {
+    return null;
+  }
+};
 const BNA_CORS_URLS = [
+  DOLARAPI_OFICIAL_URL,
   BNA_COTIZACION_URL,
   ...BNA_COTIZACION_JINA_URLS,
   `https://api.allorigins.win/raw?url=${encodeURIComponent(BNA_COTIZACION_URL)}`,
   `https://corsproxy.io/?url=${encodeURIComponent(BNA_COTIZACION_URL)}`
 ];
 const DOLAR_BLUE_CORS_URLS = [
+  DOLARAPI_BLUE_URL,
   DOLAR_BLUE_COTIZACION_URL,
   'https://dolarhoy.com/cotizacion-dolar-blue',
   DOLAR_HOY_BLUE_WIDGET_URL,
@@ -628,6 +652,8 @@ const normalizarNumeroCotizacion = (valor = '') => {
 const extraerCotizacionDolarBna = (html = '') => {
   const textoHtml = (html || '').toString();
   if (!textoHtml) return null;
+  const desdeApi = cotizacionDesdeDolarApi(textoHtml, DOLARAPI_OFICIAL_URL);
+  if (desdeApi) return desdeApi;
 
   if (typeof DOMParser !== 'undefined') {
     const doc = new DOMParser().parseFromString(textoHtml, 'text/html');
@@ -670,6 +696,8 @@ const extraerCotizacionDolarBna = (html = '') => {
 };
 const extraerCotizacionDolarBlue = (html = '') => {
   const textoOriginal = (html || '').toString();
+  const desdeApi = cotizacionDesdeDolarApi(textoOriginal, DOLARAPI_BLUE_URL);
+  if (desdeApi) return desdeApi;
   let doc = null;
   if (typeof DOMParser !== 'undefined') {
     doc = new DOMParser().parseFromString(textoOriginal, 'text/html');
@@ -765,6 +793,51 @@ const MOTIVOS_DEVOLUCION = ['Anulación de factura', 'Arrepentimiento', 'Product
 const NOMBRES_MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const DESCRIPCIONES_VENTA_PREESTABLECIDAS = ['Remito X', 'Factura A', 'Factura B'];
 const ACTUALIZACIONES_SISTEMA = [
+  {
+    version: '2026.12.15-202',
+    fecha: '2026-12-15',
+    titulo: 'Proveedores: cambiar el nombre ya no duplica ni divide la cuenta',
+    cambios: [
+      'Al cambiarle el nombre a un proveedor, el sistema ya no vuelve a crear automáticamente un proveedor con el nombre viejo.',
+      'Las compras y los pagos del proveedor pasan al nombre nuevo, así la cuenta corriente queda en un solo lugar.',
+      'Si al editar ponés el nombre de otro proveedor que ya existe, el sistema ofrece unificarlos: queda uno solo, con todos sus productos, compras y pagos, y se elimina el duplicado.'
+    ]
+  },
+  {
+    version: '2026.12.15-201',
+    fecha: '2026-12-15',
+    titulo: 'Productos: cotización del dólar y cambio de moneda que funcionan',
+    cambios: [
+      'La cotización del dólar oficial y del blue ahora se toma primero de DolarApi, un servicio hecho para esto, en vez de leer las páginas del banco a través de intermediarios que fallaban seguido. Las fuentes anteriores quedan de respaldo.',
+      'Al editar un producto con costo de proveedor en dólares, elegir «Pesos» en «Moneda costo» ya no vuelve solo a dólares.',
+      'El costo del proveedor principal se convierte con la cotización del momento, así el precio de venta no cambia. Lo mismo al pasar de pesos a dólares.'
+    ]
+  },
+  {
+    version: '2026.12.14-199',
+    fecha: '2026-12-14',
+    titulo: 'Inventario: columnas que ya no se pisan',
+    cambios: [
+      'En el listado de inventario, los nombres largos de proveedor, código y marca se cortan con «…» y ya no se encimaban sobre Costo y Código. El texto completo aparece al pasar el mouse.'
+    ]
+  },
+  {
+    version: '2026.12.14-198',
+    fecha: '2026-12-14',
+    titulo: 'Corregir la hora de apertura de la caja',
+    cambios: [
+      'En Caja diaria, el lápiz junto a «Inició con» ahora permite corregir también la fecha y hora de apertura del turno.',
+      'La caja suma los movimientos desde esa hora. No se puede poner una hora anterior al último cierre (así ningún movimiento se cuenta dos veces) ni posterior a este momento.'
+    ]
+  },
+  {
+    version: '2026.12.14-197',
+    fecha: '2026-12-14',
+    titulo: 'Se revierte la carga rápida de datos',
+    cambios: [
+      'Se quitó la copia local de datos de la versión 195: hacía que la caja apareciera cerrada y no se vieran los movimientos del día. Vuelve a funcionar como antes, leyendo todo directo de Firebase.'
+    ]
+  },
   {
     version: '2026.12.14-196',
     fecha: '2026-12-14',
@@ -1875,6 +1948,13 @@ const CONDICION_IVA_RECEPTOR_ARCA = {
 };
 // Tabla de ARCA (FEParamGetCondicionIvaReceptor): la clase A la reciben los
 // Responsables Inscriptos y los Monotributistas; la clase B el resto.
+// ISO -> valor para <input type="datetime-local"> en hora local.
+const isoADatetimeLocal = (iso) => {
+  const fecha = iso ? new Date(iso) : null;
+  if (!fecha || Number.isNaN(fecha.getTime())) return '';
+  const p2 = (n) => String(n).padStart(2, '0');
+  return `${fecha.getFullYear()}-${p2(fecha.getMonth() + 1)}-${p2(fecha.getDate())}T${p2(fecha.getHours())}:${p2(fecha.getMinutes())}`;
+};
 const CONDICIONES_RECEPTOR_CLASE_A = ['responsable_inscripto', 'monotributo'];
 const condicionRecibeFacturaA = (condicion) => CONDICIONES_RECEPTOR_CLASE_A.includes(String(condicion || ''));
 const ETIQUETAS_CONDICION_FISCAL = {
@@ -5606,10 +5686,8 @@ function AppInterna() {
     }, (err) => console.error(err));
 
     const unsubCaja = onSnapshot(doc(db, 'sistema', 'caja'), (d) => {
-        // La caja nunca se toma de la copia local de la compu: se espera
-        // siempre el dato real del servidor (dos PCs comparten la misma caja).
-        if (d.metadata?.fromCache) return;
         if (d.exists()) {
+          if (d.metadata?.fromCache && cajaSnapshotRef.current) return;
           const cajaDB = d.data();
           setCaja(cajaDB);
           ultimaCajaPersistidaRef.current = JSON.stringify(cajaDB);
@@ -14589,11 +14667,34 @@ const abrirPuntoVenta = () => {
 
   const editarApertura = async (e) => {
     e.preventDefault();
+    // Fecha y hora de apertura: solo entre el último cierre y ahora, para que
+    // ningún movimiento de un turno anterior se cuente dos veces.
+    let fechaAperturaNueva = null;
+    if (formData.fechaApertura && formData.fechaApertura !== isoADatetimeLocal(caja.fechaApertura)) {
+      const fecha = new Date(formData.fechaApertura);
+      if (Number.isNaN(fecha.getTime())) {
+        await notificarSistema('La fecha y hora de apertura no es válida.', { tipo: 'warning', titulo: 'Fecha inválida' });
+        return;
+      }
+      if (fecha.getTime() > Date.now()) {
+        await notificarSistema('La apertura no puede ser posterior a este momento.', { tipo: 'warning', titulo: 'Fecha inválida' });
+        return;
+      }
+      const ultimoCierre = [caja.ultimoCierreFecha, ...(historialCaja || []).map((h) => h?.cierreFecha || h?.fechaCierre)]
+        .map((f) => new Date(f || 0).getTime()).filter((t) => Number.isFinite(t) && t > 0)
+        .reduce((max, t) => Math.max(max, t), 0);
+      if (ultimoCierre && fecha.getTime() < ultimoCierre) {
+        await notificarSistema(`La apertura no puede ser anterior al último cierre de caja (${formatearFecha(new Date(ultimoCierre).toISOString())} ${formatearHora(new Date(ultimoCierre).toISOString())}).`, { tipo: 'warning', titulo: 'Fecha inválida' });
+        return;
+      }
+      fechaAperturaNueva = fecha.toISOString();
+    }
     try {
       const docRef = doc(db, 'sistema', 'caja');
       await setDoc(docRef, {
         efectivoInicial: parseMontoCaja(formData.efectivo),
-        chequesInicial: formData.tieneCheques ? parseMontoCaja(formData.cheques) : 0
+        chequesInicial: formData.tieneCheques ? parseMontoCaja(formData.cheques) : 0,
+        ...(fechaAperturaNueva ? { fechaApertura: fechaAperturaNueva } : {})
       }, { merge: true });
       setFormData({ monto: '', efectivo: '', cheques: '', tieneCheques: false, descripcion: '', metodoPago: 'efectivo', detallesPago: {} });
       setModalActivo(null);
@@ -18896,33 +18997,59 @@ const abrirPuntoVenta = () => {
     return promesa;
   };
 
+  // Si el producto tiene costos por proveedor, la moneda la manda el proveedor
+  // principal: se le cambia la moneda y se convierte su costo con la cotización
+  // (el precio de venta no salta). Devuelve null si falta una cotización.
+  const convertirMonedaProveedorPrincipal = (productoForm, monedaNueva, tasaNueva = 0) => {
+    const lista = Array.isArray(productoForm?.proveedoresCostos) ? productoForm.proveedoresCostos : [];
+    const normalizados = lista.map((costo, index) => normalizarProveedorCosto(costo, index));
+    const principal = elegirProveedorVigente(normalizados);
+    if (!principal) return { ...productoForm, monedaCosto: monedaNueva };
+    const indice = normalizados.indexOf(principal);
+    const monedaVieja = principal.moneda || 'ARS';
+    if (monedaVieja === monedaNueva) return { ...productoForm, monedaCosto: monedaNueva };
+    const tasaVieja = monedaVieja === 'ARS' ? 1 : obtenerTasaDolarProducto({ ...productoForm, monedaCosto: monedaVieja });
+    const tasaDestino = monedaNueva === 'ARS' ? 1 : parseNumeroBasico(tasaNueva);
+    if (!(tasaVieja > 0) || !(tasaDestino > 0)) return null;
+    const costoPesos = parseNumeroBasico(principal.costo) * tasaVieja;
+    const costoNuevo = String(Number((costoPesos / tasaDestino).toFixed(2)));
+    return {
+      ...productoForm,
+      monedaCosto: monedaNueva,
+      proveedoresCostos: lista.map((costo, index) => (index === indice ? { ...costo, moneda: monedaNueva, costo: costoNuevo } : costo))
+    };
+  };
+
   const actualizarMonedaCostoProducto = async (moneda) => {
     const monedaCosto = ['USD_BNA', 'USD_BLUE'].includes(moneda) ? moneda : 'ARS';
-    setFormProducto((prev) => sincronizarCostoNetoFormularioProducto({ ...prev, monedaCosto }));
+    let extraCotizacion = {};
+    let tasaNueva = 0;
     if (monedaCosto === 'USD_BNA') {
       const datos = await consultarCotizacionDolarBna({ silencioso: false });
       if (datos?.venta > 0) {
-        setFormProducto((prev) => sincronizarCostoNetoFormularioProducto({
-          ...prev,
-          monedaCosto,
-          cotizacionDolarBna: datos.venta,
-          cotizacionDolarBnaFecha: datos.fecha || '',
-          cotizacionDolarBnaHora: datos.hora || ''
-        }));
+        tasaNueva = datos.venta;
+        extraCotizacion = { cotizacionDolarBna: datos.venta, cotizacionDolarBnaFecha: datos.fecha || '', cotizacionDolarBnaHora: datos.hora || '' };
       }
     }
     if (monedaCosto === 'USD_BLUE') {
       const datos = await consultarCotizacionDolarBlue({ silencioso: false });
       if (datos?.venta > 0) {
-        setFormProducto((prev) => sincronizarCostoNetoFormularioProducto({
-          ...prev,
-          monedaCosto,
-          cotizacionDolarBlue: datos.venta,
-          cotizacionDolarBlueFecha: datos.fecha || '',
-          cotizacionDolarBlueHora: datos.hora || ''
-        }));
+        tasaNueva = datos.venta;
+        extraCotizacion = { cotizacionDolarBlue: datos.venta, cotizacionDolarBlueFecha: datos.fecha || '', cotizacionDolarBlueHora: datos.hora || '' };
       }
     }
+    const base = { ...formProducto, ...extraCotizacion };
+    const convertido = convertirMonedaProveedorPrincipal(base, monedaCosto, tasaNueva);
+    if (!convertido) {
+      await notificarSistema('No se pudo cambiar la moneda porque falta la cotización del dólar para convertir el costo del proveedor. Volvé a intentar en un momento.', { tipo: 'warning', titulo: 'Cotización requerida' });
+      return;
+    }
+    setFormProducto((prev) => sincronizarCostoNetoFormularioProducto({
+      ...prev,
+      ...extraCotizacion,
+      monedaCosto: convertido.monedaCosto,
+      proveedoresCostos: convertido.proveedoresCostos ?? prev.proveedoresCostos
+    }));
   };
 
   useEffect(() => {
@@ -20518,9 +20645,18 @@ const abrirPuntoVenta = () => {
         || normalizarClaveProveedorFlexible(prov?.nombre || '') === keyFlexible
       )
     );
+    let proveedorAUnificar = null;
     if (duplicado) {
-      await notificarSistema('Ya existe un proveedor con ese nombre.', { tipo: 'warning', titulo: 'Proveedor duplicado' });
-      return;
+      if (!proveedorAEditar?.id) {
+        await notificarSistema('Ya existe un proveedor con ese nombre.', { tipo: 'warning', titulo: 'Proveedor duplicado' });
+        return;
+      }
+      const unificar = await confirmarSistema(
+        `Ya existe otro proveedor llamado «${textoSeguroTrim(duplicado?.nombre, nombre)}». ¿Querés unificarlos? Queda un solo proveedor llamado «${nombre}», con todos sus productos, compras y pagos en una sola cuenta, y se elimina el duplicado.`,
+        { titulo: 'Unificar proveedores', textoAceptar: 'Unificar' }
+      );
+      if (!unificar) return;
+      proveedorAUnificar = duplicado;
     }
     setGuardandoProveedor(true);
     try {
@@ -20556,10 +20692,21 @@ const abrirPuntoVenta = () => {
         notas: textoSeguroTrim(formProveedor?.notas, ''),
         fechaActualizacion: new Date().toISOString()
       });
+      if (proveedorAUnificar) {
+        ['cuit', 'direccion', 'telefono', 'email', 'notas', 'transportista', 'origenLogistico', 'destinoLogistico'].forEach((campo) => {
+          if (!textoSeguroTrim(payload[campo], '') && textoSeguroTrim(proveedorAUnificar?.[campo], '')) payload[campo] = textoSeguroTrim(proveedorAUnificar[campo], '');
+        });
+      }
 
       if (proveedorAEditar?.id) {
-        await updateDoc(doc(db, 'proveedores', proveedorAEditar.id), payload);
         const nombreAnterior = textoSeguroTrim(proveedorAEditar?.nombre, '');
+        // Mientras se renombra, el alta automática de proveedores (desde los
+        // productos) no debe volver a crear el proveedor con el nombre viejo.
+        [nombreAnterior, nombre, proveedorAUnificar?.nombre].filter(Boolean).forEach((n) => {
+          proveedoresCreadosSesionRef.current.add(normalizarTextoBusqueda(n));
+          proveedoresCreadosSesionRef.current.add(normalizarClaveProveedorFlexible(n));
+        });
+        await updateDoc(doc(db, 'proveedores', proveedorAEditar.id), payload);
         const nombreAnteriorNormalizado = normalizarTextoBusqueda(nombreAnterior || nombre);
         const nombreNuevoNormalizado = normalizarTextoBusqueda(nombre);
         const nombreAnteriorFlexible = normalizarClaveProveedorFlexible(nombreAnterior || nombre);
@@ -20634,6 +20781,52 @@ const abrirPuntoVenta = () => {
               titulo: 'Sincronización parcial'
             });
           }
+        }
+        // La cuenta corriente del proveedor se arma por nombre: los pagos y
+        // las compras pasan al nombre nuevo para que la cuenta no se divida.
+        const nombresViejos = [nombreAnterior, proveedorAUnificar?.nombre]
+          .map((n) => textoSeguroTrim(n, '')).filter(Boolean);
+        const clavesViejas = new Set(nombresViejos.flatMap((n) => [normalizarTextoBusqueda(n), normalizarClaveProveedorFlexible(n)]).filter(Boolean));
+        const esNombreViejo = (valor = '') => {
+          const texto = textoSeguroTrim(valor, '');
+          if (!texto || texto === nombre) return false;
+          return clavesViejas.has(normalizarTextoBusqueda(texto)) || clavesViejas.has(normalizarClaveProveedorFlexible(texto));
+        };
+        const idUnificado = textoSeguroTrim(proveedorAUnificar?.id, '');
+        const cambiosCuenta = [];
+        (pagosProveedores || []).forEach((pago) => {
+          const cambiaNombre = esNombreViejo(pago?.proveedor);
+          const cambiaId = idUnificado && textoSeguroTrim(pago?.proveedorId, '') === idUnificado;
+          if (!pago?.id || (!cambiaNombre && !cambiaId)) return;
+          cambiosCuenta.push(() => updateDoc(doc(db, 'pagos_proveedores', pago.id), {
+            ...(cambiaNombre ? { proveedor: nombre } : {}),
+            ...(cambiaId || cambiaNombre ? { proveedorId: proveedorAEditar.id } : {})
+          }));
+        });
+        (pedidosCompra || []).forEach((pedido) => {
+          if (!pedido?.id) return;
+          const items = Array.isArray(pedido?.items) ? pedido.items : [];
+          const lista = Array.isArray(pedido?.proveedores) ? pedido.proveedores : [];
+          const tocaItems = items.some((item) => esNombreViejo(item?.proveedor));
+          const tocaLista = lista.some((n) => esNombreViejo(n));
+          const tocaCampo = esNombreViejo(pedido?.proveedor);
+          if (!tocaItems && !tocaLista && !tocaCampo) return;
+          cambiosCuenta.push(() => updateDoc(doc(db, 'pedidos_compra', pedido.id), {
+            ...(tocaItems ? { items: items.map((item) => (esNombreViejo(item?.proveedor) ? { ...item, proveedor: nombre } : item)) } : {}),
+            ...(tocaLista ? { proveedores: Array.from(new Set(lista.map((n) => (esNombreViejo(n) ? nombre : n)))) } : {}),
+            ...(tocaCampo ? { proveedor: nombre } : {})
+          }));
+        });
+        let fallosCuenta = 0;
+        for (let i = 0; i < cambiosCuenta.length; i += 20) {
+          const resultados = await Promise.allSettled(cambiosCuenta.slice(i, i + 20).map((fn) => fn()));
+          fallosCuenta += resultados.filter((r) => r.status === 'rejected').length;
+        }
+        if (fallosCuenta) {
+          await notificarSistema(`El proveedor se guardó, pero ${fallosCuenta} compra(s) o pago(s) no se pudieron pasar al nombre nuevo. Volvé a guardar el proveedor para reintentar.`, { tipo: 'warning', titulo: 'Cuenta corriente' });
+        }
+        if (idUnificado && idUnificado !== proveedorAEditar.id) {
+          try { await deleteDoc(doc(db, 'proveedores', idUnificado)); } catch (errorBorrar) { console.warn('No se pudo eliminar el proveedor duplicado.', errorBorrar); }
         }
       } else {
         await addDoc(collection(db, 'proveedores'), payload);
@@ -31109,7 +31302,7 @@ function obtenerCategoriaProducto(producto) {
                   <div className="flex items-center gap-2 mt-1 flex-wrap">
                     <p className="text-xs font-bold text-gray-400">Inició con {formatearDinero(caja.efectivoInicial)}</p>
                     {caja.chequesInicial > 0 && <span className="text-[10px] font-black bg-orange-100 text-orange-700 px-1.5 py-0.5 rounded-md truncate">+{formatearDinero(caja.chequesInicial)} cheques</span>}
-                    <button onClick={(e) => { e.stopPropagation(); setFormData({...formData, efectivo: caja.efectivoInicial.toString(), cheques: caja.chequesInicial.toString(), tieneCheques: caja.chequesInicial > 0}); setModalActivo('editar_apertura'); }} className="text-gray-400 hover:text-blue-600 p-1 rounded transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100" title="Editar apertura"><Edit2 size={12} /></button>
+                    <button onClick={(e) => { e.stopPropagation(); setFormData({...formData, efectivo: caja.efectivoInicial.toString(), cheques: caja.chequesInicial.toString(), tieneCheques: caja.chequesInicial > 0, fechaApertura: isoADatetimeLocal(caja.fechaApertura)}); setModalActivo('editar_apertura'); }} className="text-gray-400 hover:text-blue-600 p-1 rounded transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100" title="Editar apertura"><Edit2 size={12} /></button>
                   </div>
                 </div>
                 <div className="p-3 rounded-full shrink-0 bg-blue-100"><Wallet size={24} className="text-blue-600" /></div>
@@ -34548,7 +34741,7 @@ function obtenerCategoriaProducto(producto) {
                               <span className="sf-inv-muted sf-inv-faint">—</span>
                             )}
                           </td>
-                          <td className="sf-inv-code">{p.codigo || '-'}</td>
+                          <td className="sf-inv-code"><span title={p.codigo || ''}>{p.codigo || '-'}</span></td>
                           <td className="sf-inv-brand-cell">{p.marca ? <span title={p.marca}>{p.marca}</span> : <span className="sf-inv-muted sf-inv-faint">—</span>}</td>
                           <td className="sf-inv-num">
                             <span className={`sf-inv-stock ${p.cantidad <= 0 ? 'sf-inv-stock-out' : 'sf-inv-stock-ok'}`}>
@@ -37712,6 +37905,16 @@ function obtenerCategoriaProducto(producto) {
       {modalActivo === 'editar_apertura' && (
         <Modal titulo="Editar Apertura de Caja" onClose={() => setModalActivo(null)}>
           <form onSubmit={editarApertura} className="space-y-4">
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1 uppercase tracking-wider">Fecha y hora de apertura</label>
+              <input
+                type="datetime-local"
+                value={formData.fechaApertura || ''}
+                onChange={(e) => setFormData({ ...formData, fechaApertura: e.target.value })}
+                className="w-full px-4 py-2.5 bg-white border-2 border-gray-200 rounded-xl text-base font-bold text-gray-800 outline-none focus:border-blue-600"
+              />
+              <p className="mt-1 text-[11px] text-gray-500">La caja suma los movimientos desde esta hora. No puede ser anterior al último cierre.</p>
+            </div>
             <div>
               <label className="block text-xs font-bold text-gray-700 mb-1 uppercase tracking-wider">Efectivo inicial</label>
               <div className="relative">
